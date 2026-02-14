@@ -8,71 +8,7 @@
 //  Target:      TinyTapeout / IHP sg13g2 130nm @ 50 MHz
 //
 //==============================================================================
-//
-//  DESCRIPTION
-//  -----------
-//  Datapath for a 9-tap sequential Multiply-Accumulate (MAC) accelerator.
-//  This module contains all arithmetic and data storage elements:
-//    • Weight register (8-bit)
-//    • Input register (8-bit)
-//    • Serial shift-add multiplier (8 cycles, 16-bit product)
-//    • Accumulator (20-bit)
-//    • Output shift register (24-bit, byte-wise readout)
-//
-//  The datapath is controlled by the FSM via single-cycle control pulses.
-//
-//  COMPUTATION
-//  -----------
-//  Result = Σ (weight[i] × input[i]) for i = 0 to 8
-//
-//  Maximum result: 9 × 255 × 255 = 585,225 (fits in 20 bits)
-//  No overflow detection needed by construction.
-//
-//  SERIAL MULTIPLIER
-//  -----------------
-//  Uses shift-and-add algorithm for area efficiency:
-//    • Takes 8 clock cycles to complete
-//    • product = 0
-//    • For each bit of multiplier (LSB first):
-//        if (bit == 1) product += shifted_multiplicand
-//        shift multiplicand left
-//        shift multiplier right
-//    • Result: 16-bit unsigned product
-//
-//  OUTPUT SHIFT REGISTER
-//  ---------------------
-//  The 20-bit result is stored in a 24-bit shift register:
-//    • Bits [19:0] contain the result
-//    • Bits [23:20] are zero-padded
-//  Result is read byte-by-byte (LSB first):
-//    • Byte 0: bits [7:0]   - Read first
-//    • Byte 1: bits [15:8]  - After first shift
-//    • Byte 2: bits [23:16] - After second shift (only [3:0] valid)
-//
-//  TIMING DIAGRAM (ONE TAP)
-//  ------------------------
-//
-//  Clock:     _/‾\_/‾\_/‾\_/‾\_/‾\_/‾\_/‾\_/‾\_/‾\_/‾\_/‾\_/‾\_/‾\_/‾\_
-//                                          
-//  weight_load:     ‾‾‾‾\____________________________________________________
-//  input_load:            ‾‾‾‾\_____________________________________________
-//  mult_start:                  ‾‾‾‾\________________________________________
-//  ser_run:                          ‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾\_________
-//                                    |<---- 8 cycles ---->|
-//  mult_done:                                              ‾‾‾‾\____________
-//  acc_add:                                                     ‾‾‾‾\______
-//
-//  KNOWN RISKS (NOT FIXED - PRESERVED AS ORIGINAL DESIGN)
-//  -------------------------------------------------------
-//  ⚠️ RISK 1: soft_rst is unsynchronized
-//     - Direct from external pin through top module
-//     - Low severity: level signal, sampled on clock edge
-//
-//  ⚠️ RISK 2: No overflow protection
-//     - By construction, max result (585,225) fits in 20 bits
-//     - If used differently, overflow could occur undetected
-//
-//==============================================================================
+
 
 module seq_mac_datapath (
     //==========================================================================
@@ -332,7 +268,7 @@ module seq_mac_datapath (
                 // Note: No overflow check. Safe by construction for 9 taps
                 // of 8-bit × 8-bit products.
                 //
-                acc_reg <= acc_reg + ser_prod;
+                acc_reg <= acc_reg + {4'b0, ser_prod}; // Zero-extend product to 20 bits before adding
             end
         end
     end
